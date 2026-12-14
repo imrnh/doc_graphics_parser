@@ -1,4 +1,4 @@
-# doc_graphics_parser
+# `doc_graphics_parser`
 
 Pull the tables and figures out of a document.
 

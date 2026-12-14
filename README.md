@@ -1,116 +1,131 @@
 # doc_graphics_parser
 
-Cut the tables and figures out of a document.
+Pull the tables and figures out of a document.
 
-You give it a file and an output folder. PDFs are used as-is; DOCX, PPTX, ODT
-and similar formats are converted to PDF first (via LibreOffice). Then every
-page is rendered to an image, a YOLO model finds tables and figures, each
-detected block is saved as its own image, and a copy of every page with the
-detected blocks blanked out is written alongside.
+Give it a PDF (or a DOCX, PPTX and similar file) and it will:
 
-One bit of jargon: **tfgc** is the code's short name for the table and figure
-crops. You'll see it in the folder names below.
+1. Turn every page of the document into an image.
+2. Find the tables and figures on each page with a small AI model.
+3. Save every table and every figure as its own image file.
+4. Save a copy of every page with the tables and figures removed.
+5. With `--map`, also write a `map.md` file that lists every table and
+   figure with its caption (see "The caption map").
 
-## Usage
-
-```
-python main.py report.docx [output_folder]
-```
-
-- `report.docx` — the file to process. A PDF goes straight in; DOCX, PPTX, ODT,
-  RTF, XLS and friends are converted to PDF first.
-- `output_folder` — optional. Leave it out and results go to
-  `output/<file name>/` (so `sample_report.docx` lands in
-  `output/sample_report/`). Use a fresh folder per file; existing files are not
-  cleaned up.
-- `--model path/to/weights.pt` — optional, to run different detector weights
-
-What you get:
+## What you get
 
 ```
-output/
-├── pages/            every PDF page, rendered as a JPEG
-├── tables/           crops the model labelled as tables
-├── figures/          crops the model labelled as figures
-└── pages_no_tfgc/    the pages with detected blocks removed
+output/sample_report/
+├── pages/            every page as an image
+├── tables/           each table saved as its own image
+├── figures/          each figure saved as its own image
+└── pages_no_tfgc/    the same pages, with tables and figures removed
 ```
 
-Crops are named `p<page>_<fig|tab><n>.jpg` (for example `p7_tab1.jpg` = first
-table on page 7), so you can tell what each block is without opening it.
+The image names tell you what you are looking at:
 
-If a second model is present, one more pass runs over the cleaned pages and adds:
+- `p7_tab1.jpg` — the first table on page 7
+- `p2_fig3.jpg` — the third figure on page 2
 
-```
-├── mecr_blocks/      blocks found by the second pass
-└── pages_no_mecr/    pages after both passes
-```
+One word of code jargon: **tfgc** is short for "table and figure crops".
+It shows up in some folder names.
 
-## Bulk mode
+There is also a second model, **mecr**, for math equation extraction.
+It is not part of this repo yet — its model still needs retraining.
+It will be added in the future.
 
-Point it at a folder instead of a single file and every supported document
-inside gets the same treatment:
-
-```
-python main_bulk.py ./papers ./parsed_output
-```
-
-- `./papers` — folder with the documents (PDF, DOCX, PPTX, ...)
-- `./parsed_output` — root folder for the results. Each document lands in its
-  own subfolder named after it, e.g. `sample_1.pdf` produces
-  `parsed_output/sample_1/{pages, tables, figures, pages_no_tfgc}/`
-
-One broken document doesn't stop the batch — failures are reported in a
-summary at the end, and two files that would share an output name (like
-`sample_1.pdf` and `sample_1.docx`) get skipped with a warning.
-
-## Caption map
-
-Add `--map` (works with both `main.py` and `main_bulk.py`) to write a
-`map.md` into each document's output folder. It is a caption index: two
-markdown tables, one for tables and one for figures, with the caption text,
-the relative path to the crop, and the caption number where one could be
-found:
+## Using one file
 
 ```
-python main.py paper.pdf ./out --map
-python main_bulk.py ./papers ./parsed_output --map
+python main.py sample_report.pdf
 ```
 
-Captions are read from the PDF's own text layer (no OCR), so it is fast and
-CPU-only. Pages without a text layer (scans) get a blank caption, and a few
-long captions may come out slightly cut — good enough to know what each
-crop is and where it lives.
+- The first input is the file. PDFs are used as they are. DOCX, PPTX, ODT,
+  RTF and similar files are converted to PDF first (this needs LibreOffice,
+  see Setup).
+- The second input is optional: the output folder. If you leave it out,
+  results go to `output/<file name>/`.
+- `--model path/to/weights.pt` (optional): run the tool with your own model.
+  You do not need this. The repo comes with an already trained model, and
+  it is used when you give nothing. Only use this flag if you want to run
+  your own model.
 
-In bulk mode, `--map` additionally writes a combined `map.md` at the output
-root: every document's tables and figures under a heading named after it,
-with the crop paths pointing from the root folder.
+## Using a whole folder
+
+Give it a folder and it processes every document inside:
+
+```
+python main_bulk.py ./my_papers ./my_output
+```
+
+Each document gets its own folder under the output folder. For example,
+`sample_1.pdf` lands in `my_output/sample_1/`.
+
+- If one document fails, the rest still run. At the end, the tool prints
+  which documents worked and which failed.
+- Two files with the same name (like `sample_1.pdf` and `sample_1.docx`)
+  would share one output folder, so the second one is skipped.
+
+## The caption map (`--map`)
+
+Tables and figures in papers usually have a caption, like
+"Table 2: Comparison of methods". Add `--map` and the tool collects these
+captions into one file, `map.md`, inside the output folder:
+
+```
+python main.py sample_report.pdf --map
+python main_bulk.py ./my_papers ./my_output --map
+```
+
+The file has two tables: one for the tables and one for the figures.
+Each row shows the caption, the path to the image, and the table or figure
+number:
+
+```
+| Caption                                       | Path               | Number |
+|-----------------------------------------------|--------------------|--------|
+| Table 1: Comparison of methods across datasets | tables/p7_tab1.jpg | 1      |
+```
+
+Good to know:
+
+- The captions are read from the text inside the PDF. No OCR is used, so
+  this is fast and runs on CPU.
+- A scanned page has no text, so its caption stays empty.
+- A few long captions may be cut short.
+
+When you use `--map` with a whole folder, you also get one big `map.md`
+in the output root. It holds the maps of all documents in one file, and
+the image paths in it point from the output root.
 
 ## Setup
 
-You need Python 3, [poppler](https://poppler.freedesktop.org/) (pdf2image shells
-out to it), and the model weights. LibreOffice is only needed if you feed it
-non-PDF documents.
+You need:
+
+- Python 3
+- Poppler (used to turn PDF pages into images)
+- LibreOffice — only if you process DOCX, PPTX and similar files
+
+Install the Python packages:
 
 ```
 pip install -r requirements.txt
 ```
 
-Poppler (always required):
+Install Poppler:
 
 - Ubuntu/Debian: `sudo apt install poppler-utils`
 - macOS: `brew install poppler`
-- Windows: grab a poppler build and add its `bin/` folder to your PATH
+- Windows: download a Poppler build and add its `bin` folder to your PATH
 
-LibreOffice (only for DOCX/PPTX/... inputs):
+Install LibreOffice (only needed for non-PDF files):
 
 - Ubuntu/Debian: `sudo apt install libreoffice`
 - macOS: `brew install --cask libreoffice`
 
-Model weights go in `lib/models/`:
+The trained model (`tfgc_yolov26l.pt`) is already in `lib/models/`, so you
+do not need to download anything. If you want to use your own model, put
+your weights file in `lib/models/` and point `--model` at it.
 
-- `tfgc_yolov26l.pt` — required, the table/figure detector
-- `mecr_y8e_v1.pt` — optional, enables the second pass (skipped when absent)
+The tool uses your GPU if PyTorch can see one. Otherwise it runs on CPU.
 
-GPU is used automatically when torch sees one, otherwise it falls back to CPU.
-
-`yolo_training_notebook.ipynb` contains the training workflow for the models.
+`yolo_training_notebook.ipynb` shows how the models were trained.

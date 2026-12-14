@@ -57,13 +57,27 @@ Give it a folder and it processes every document inside:
 python main_bulk.py ./my_papers ./my_output
 ```
 
-Each document gets its own folder under the output folder. For example,
-`sample_1.pdf` lands in `my_output/sample_1/`.
+By default, only the files directly inside the folder are processed.
+Add `--recursive` to also scan all subfolders:
 
+```
+python main_bulk.py ./my_papers --recursive
+```
+
+The output keeps the same folder structure as the input, so you always
+know where a result came from. For example, `my_papers/Attention/cat.pdf`
+lands in `my_output/Attention/cat/`.
+
+- If you do not give an output folder, results go into a folder named
+  `__tfgc_extracted_outputs` inside the scanned folder. That folder is
+  never scanned itself, so running the tool twice is safe.
+- `--ignore folder_name` skips a subfolder during the scan. This is useful
+  when your output folder sits inside the scanned folder. It can be given
+  multiple times.
 - If one document fails, the rest still run. At the end, the tool prints
   which documents worked and which failed.
-- Two files with the same name (like `sample_1.pdf` and `sample_1.docx`)
-  would share one output folder, so the second one is skipped.
+- Two files in the same folder that would share one output folder (like
+  `sample_1.pdf` and `sample_1.docx`) — the second one is skipped.
 
 ## The caption map (`--map`)
 

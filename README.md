@@ -13,12 +13,14 @@ crops. You'll see it in the folder names below.
 ## Usage
 
 ```
-python main.py paper.pdf ./output
+python main.py paper.pdf [output_folder]
 ```
 
 - `paper.pdf` — the PDF to process
-- `./output` — folder for the results, created if missing (use a fresh folder per
-  PDF; existing files are not cleaned up)
+- `output_folder` — optional. Leave it out and results go to
+  `output/<pdf name>/` (so `sample_paper.pdf` lands in
+  `output/sample_paper/`). Use a fresh folder per PDF; existing files are not
+  cleaned up.
 - `--model path/to/weights.pt` — optional, to run different detector weights
 
 What you get:

@@ -1,3 +1,4 @@
 ultralytics
 pdf2image
 pillow
+pymupdf

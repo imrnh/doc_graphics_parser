@@ -35,8 +35,8 @@ output/
 └── pages_no_tfgc/    the pages with detected blocks removed
 ```
 
-Crops are named `<n>_<class>__<page>.jpg` (for example `0_Table__7.jpg`), so you
-can tell what each block is without opening it.
+Crops are named `p<page>_<fig|tab><n>.jpg` (for example `p7_tab1.jpg` = first
+table on page 7), so you can tell what each block is without opening it.
 
 If a second model is present, one more pass runs over the cleaned pages and adds:
 
@@ -44,6 +44,46 @@ If a second model is present, one more pass runs over the cleaned pages and adds
 ├── mecr_blocks/      blocks found by the second pass
 └── pages_no_mecr/    pages after both passes
 ```
+
+## Bulk mode
+
+Point it at a folder instead of a single file and every supported document
+inside gets the same treatment:
+
+```
+python main_bulk.py ./papers ./parsed_output
+```
+
+- `./papers` — folder with the documents (PDF, DOCX, PPTX, ...)
+- `./parsed_output` — root folder for the results. Each document lands in its
+  own subfolder named after it, e.g. `sample_1.pdf` produces
+  `parsed_output/sample_1/{pages, tables, figures, pages_no_tfgc}/`
+
+One broken document doesn't stop the batch — failures are reported in a
+summary at the end, and two files that would share an output name (like
+`sample_1.pdf` and `sample_1.docx`) get skipped with a warning.
+
+## Caption map
+
+Add `--map` (works with both `main.py` and `main_bulk.py`) to write a
+`map.md` into each document's output folder. It is a caption index: two
+markdown tables, one for tables and one for figures, with the caption text,
+the relative path to the crop, and the caption number where one could be
+found:
+
+```
+python main.py paper.pdf ./out --map
+python main_bulk.py ./papers ./parsed_output --map
+```
+
+Captions are read from the PDF's own text layer (no OCR), so it is fast and
+CPU-only. Pages without a text layer (scans) get a blank caption, and a few
+long captions may come out slightly cut — good enough to know what each
+crop is and where it lives.
+
+In bulk mode, `--map` additionally writes a combined `map.md` at the output
+root: every document's tables and figures under a heading named after it,
+with the crop paths pointing from the root folder.
 
 ## Setup
 

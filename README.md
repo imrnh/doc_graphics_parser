@@ -2,6 +2,9 @@
 
 Pull the tables and figures out of a document.
 
+
+<img src="logo_gparser.jpeg">
+
 Give it a PDF (or a DOCX, PPTX and similar file) and it will:
 
 1. Turn every page of the document into an image.
